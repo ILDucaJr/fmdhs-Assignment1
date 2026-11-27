@@ -3,7 +3,7 @@
 Model checking (nuXmv) and GR(1) synthesis (gr1c) of the fleet manager of the AGV shuttle cell.
 
 Course: Formal Methods for Analysis and Synthesis of Discrete and Hybrid Systems
-Author: Tommaso Bellè (VR56554)
+Author: Tommaso Bellè (VR564554)
 
 ## Structure
 
@@ -25,6 +25,8 @@ gr1c/
   corridor_noA2.spc     same specification without assumption A2
   strategy.json/.dot/.pdf   synthesised strategy
   strategy_noA2.json    strategy synthesised without A2
+report/
+  report.tex, report.pdf    report (delivered as PDF)
 ```
 
 ## How to run

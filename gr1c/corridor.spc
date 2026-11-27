@@ -1,6 +1,6 @@
 # =====================================================================
 # corridor.spc - GR(1) SPECIFICATION OF THE CORRIDOR MANAGER (delivered)
-# FMDHS Assignment 1, Part 3 - Tommaso Belle (VR56554)
+# FMDHS Assignment 1, Part 3 - Tommaso Belle (VR564554)
 # Assumptions: A1 pedestrians (ENVGOAL), A2 mission persistence (ENVTRANS)
 # Guarantees: motion, R1-R3 (SYSTRANS); R10 and waiting AGVs enter (SYSGOAL)
 # Check: gr1c -r corridor.spc  (expected: Realizable)

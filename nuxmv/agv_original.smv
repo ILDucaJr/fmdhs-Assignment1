@@ -1,6 +1,6 @@
 -- =====================================================================
 -- agv_original.smv - ORIGINAL DESIGN of the integrator
--- FMDHS Assignment 1 - AGV shuttle cell - Tommaso Belle (VR56554)
+-- FMDHS Assignment 1 - AGV shuttle cell - Tommaso Belle (VR564554)
 -- Fleet manager of Appendix A translated faithfully: no repairs and
 -- no fairness. Used for the counterexamples of Part 2.3
 -- (traces/original) and for the BMC experiment of Part 2.5.

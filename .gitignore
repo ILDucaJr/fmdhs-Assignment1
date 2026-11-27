@@ -1,8 +1,8 @@
 A1 Modello Verifica e Sintesi.pdf
 AGV Cell System Spec.pdf
 Claude outputs/
-VR56554/
-VR56554.tar.gz
+VR564554/
+VR564554.tar.gz
 *.aux
 *.log
 *.out
@@ -12,4 +12,3 @@ VR56554.tar.gz
 nuxmv/run_output.txt
 nuxmv/run_sorted.tmp
 .DS_Store
-report/

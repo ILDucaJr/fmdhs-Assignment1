@@ -1,6 +1,6 @@
 -- =====================================================================
 -- plant_validation.smv - PLANT VALIDATION (Part 1.2)
--- FMDHS Assignment 1 - AGV shuttle cell - Tommaso Belle (VR56554)
+-- FMDHS Assignment 1 - AGV shuttle cell - Tommaso Belle (VR564554)
 -- Plant and environment driven by an unconstrained fleet manager
 -- (tgt_a, tgt_b are free). Properties for conventions C1-C7 and
 -- reachability of the states forbidden by R1, R2, R4, R5 (nv_r*).

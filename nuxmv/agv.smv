@@ -1,6 +1,6 @@
 -- =====================================================================
 -- agv.smv - FINAL MODEL (delivered file)
--- FMDHS Assignment 1 - AGV shuttle cell - Tommaso Belle (VR56554)
+-- FMDHS Assignment 1 - AGV shuttle cell - Tommaso Belle (VR564554)
 -- Plant (module agv), environment (module environment) and the
 -- integrator's fleet manager WITH THE REPAIRS (definitions in main),
 -- fairness assumption A1, requirements R1-R10, non-vacuity checks.
