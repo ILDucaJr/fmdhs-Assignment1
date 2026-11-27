@@ -1,0 +1,230 @@
+-- =====================================================================
+-- agv_original.smv - ORIGINAL DESIGN of the integrator
+-- FMDHS Assignment 1 - AGV shuttle cell - Tommaso Belle (VR56554)
+-- Fleet manager of Appendix A translated faithfully: no repairs and
+-- no fairness. Used for the counterexamples of Part 2.3
+-- (traces/original) and for the BMC experiment of Part 2.5.
+-- Check: ./check.sh agv_original.smv
+-- =====================================================================
+
+-- Modules
+
+-- tgt: target location
+-- start: start location
+-- reqP: request for pick-up
+MODULE agv (tgt, start, reqP)
+VAR 
+    loc     : {CH, PS, WB, C1, C2, EB, DS};
+    load    : {empty, full};
+    bat     : 0..5;
+    dir     : {east, west};
+DEFINE
+    can_move := case
+        loc = CH & tgt = WB : TRUE;
+        loc = WB & tgt = CH : TRUE;
+        loc = WB & tgt = PS : TRUE;
+        loc = WB & tgt = C1 : bat > 0;
+        loc = PS & tgt = WB : TRUE;
+        loc = C1 & tgt = WB : dir = west; 
+        loc = C1 & tgt = C2 : dir = east;
+        loc = C2 & tgt = C1 : dir = west;
+        loc = C2 & tgt = EB : dir = east;
+        loc = EB & tgt = C2 : bat > 0;
+        loc = EB & tgt = DS : TRUE;
+        loc = DS & tgt = EB : TRUE;
+        TRUE : FALSE;
+    esac;
+ASSIGN
+    init(loc)   := start;
+    init(load)  := empty;
+    init(bat)   := 5;
+    init(dir)   := east;
+
+    next(loc) := case
+        can_move    : tgt;
+        TRUE        : loc;
+    esac;
+
+    next(load) := case
+         load = empty & loc = PS & reqP & next(loc) = PS  : full;
+         load = full & loc = DS & next(loc) = DS          : empty;
+         TRUE                                             : load;
+    esac;
+
+    next(bat) := case
+        loc = WB & next(loc) = C1 & bat > 0   : bat - 1;
+        loc = EB & next(loc) = C2 & bat > 0   : bat - 1;
+        loc = CH & next(loc) = CH & bat < 5   : bat + 1;
+        TRUE                                  : bat;
+    esac;
+
+    next(dir) := case
+        loc = WB & next(loc) = C1   : east;
+        loc = EB & next(loc) = C2   : west;
+        TRUE                        : dir;
+    esac;
+
+-- environment module
+-- picked: if any 
+MODULE environment(picked)
+VAR
+    reqP    : boolean;
+    ped     : boolean;
+ASSIGN
+    init(reqP)  := FALSE;
+    init(ped)   := FALSE;
+
+    next(reqP) := case
+        reqP & !next(picked)    : TRUE;
+        TRUE                    : {TRUE, FALSE};
+    esac;
+
+-- Main module
+MODULE main
+VAR
+    env     : environment(picked);
+    picked  : boolean;
+    a       : agv(tgt_a, CH, env.reqP);
+    b       : agv(tgt_b, WB, env.reqP);
+
+DEFINE
+    -- properties of agv a
+    low_a         := a.bat < 1;
+    charging_a    := a.loc = CH & a.load = empty & a.bat < 5;
+    available_a   := a.load = empty & !low_a & !charging_a;
+    serve_a       := env.reqP & available_a;
+
+    -- properties of agv b
+    low_b         := b.bat < 1;
+    charging_b    := b.loc = CH & b.load = empty & b.bat < 5;
+    available_b   := b.load = empty & !low_b & !charging_b;
+    serve_b       := env.reqP & available_b & !serve_a;
+    
+    -- the first that applies of: DS if loaded; CH if charging; CH if low; PS if serves the request; CH otherwise
+    goal_a := case
+        a.load = full   : DS;
+        charging_a      : CH;
+        low_a           : CH;
+        serve_a         : PS;
+        TRUE            : CH;
+    esac;
+
+    -- the first that applies of: DS if loaded; CH if charging; CH if low; PS if serves the request; CH otherwise
+    goal_b := case
+        b.load = full   : DS;
+        charging_b      : CH;
+        low_b           : CH;
+        serve_b         : PS;
+        TRUE            : CH;
+    esac;
+
+    hop_a := case
+        a.loc = goal_a                  : a.loc;
+        a.loc in {CH, PS}               : WB;
+        a.loc = WB & goal_a in {CH, PS} : goal_a;
+        a.loc = WB & goal_a = DS        : C1;
+        a.loc = C1 & a.dir = east       : C2;
+        a.loc = C1                      : WB;
+        a.loc = C2 & a.dir = east       : EB;
+        a.loc = C2                      : C1;
+        a.loc = EB & goal_a = DS        : DS;
+        a.loc = EB                      : C2;
+        a.loc = DS                      : EB;
+        TRUE                            : a.loc;
+    esac;
+
+    hop_b := case
+        b.loc = goal_b                  : b.loc;
+        b.loc in {CH, PS}               : WB;
+        b.loc = WB & goal_b in {CH, PS} : goal_b;
+        b.loc = WB & goal_b = DS        : C1;
+        b.loc = C1 & b.dir = east       : C2;
+        b.loc = C1                      : WB;
+        b.loc = C2 & b.dir = east       : EB;
+        b.loc = C2                      : C1;
+        b.loc = EB & goal_b = DS        : DS;
+        b.loc = EB                      : C2;
+        b.loc = DS                      : EB;
+        TRUE                            : b.loc;
+    esac;
+
+    allowed_a := !(hop_a in {CH, PS, C1, C2, DS} & hop_a = b.loc) & !(a.loc = WB & hop_a = C1 & env.ped);
+
+    allowed_b := !(hop_b in {CH, PS, C1, C2, DS} & hop_b = a.loc) & !(b.loc = WB & hop_b = C1 & env.ped);
+
+    tgt_a := case
+        allowed_a   : hop_a;
+        TRUE        : a.loc;
+    esac;
+
+    tgt_b := case
+        allowed_b   : hop_b;
+        TRUE        : b.loc;
+    esac;
+
+ASSIGN
+    init(picked) := FALSE;
+
+    next(picked) := case
+        (a.load = empty & next(a.load) = full) | (b.load = empty & next(b.load) = full) : TRUE;
+        TRUE                                                                            : FALSE;
+    esac;
+
+-- R1: it is never the case that the two AGVs are in the same location
+LTLSPEC NAME r1_same := G !(a.loc = b.loc & a.loc in {CH, PS, C1, C2, DS})
+
+-- R1: it is never the case that the two AGVs swap positions
+LTLSPEC NAME r1_swap := G !(
+    (a.loc = WB & b.loc = C1 & X (a.loc = C1 & b.loc = WB))
+  | (a.loc = C1 & b.loc = WB & X (a.loc = WB & b.loc = C1))
+  | (a.loc = C1 & b.loc = C2 & X (a.loc = C2 & b.loc = C1))
+  | (a.loc = C2 & b.loc = C1 & X (a.loc = C1 & b.loc = C2))
+  | (a.loc = C2 & b.loc = EB & X (a.loc = EB & b.loc = C2))
+  | (a.loc = EB & b.loc = C2 & X (a.loc = C2 & b.loc = EB)))
+
+-- R2: AGV's in the same location at the same time must have the same direction
+LTLSPEC NAME r2 := G ((a.loc in {C1, C2} & b.loc in {C1, C2}) -> a.dir = b.dir)
+
+-- R3: if there is a pedestrian at WB or EB, the AGV must stop
+LTLSPEC NAME r3_a := G (env.ped -> !((a.loc = WB & X (a.loc = C1)) | (a.loc = EB & X (a.loc = C2))))
+LTLSPEC NAME r3_b := G (env.ped -> !((b.loc = WB & X (b.loc = C1)) | (b.loc = EB & X (b.loc = C2))))
+
+-- R4: the battery level never drops below 0 when the AGV is in {EB, DS}
+LTLSPEC NAME r4_a := G !(a.loc in {EB, DS} & a.bat = 0)
+LTLSPEC NAME r4_b := G !(b.loc in {EB, DS} & b.bat = 0) 
+
+-- R5: a loaded AGV never occupies the charger
+LTLSPEC NAME r5_a := G !(a.loc = CH & a.load = full)
+LTLSPEC NAME r5_b := G !(b.loc = CH & b.load = full)
+
+-- R6: when a request is issued, it is eventually picked up
+LTLSPEC NAME r6 := G(env.reqP -> F picked)
+
+-- R7: every loaded box is eventually delivered 
+LTLSPEC NAME r7_a := G (a.load = full -> F a.load = empty)
+LTLSPEC NAME r7_b := G (b.load = full -> F b.load = empty)
+
+-- R8: if the battery is low, the AGV eventually reaches the charger
+LTLSPEC NAME r8_a := G (a.bat <= 1 -> F a.loc = CH)
+LTLSPEC NAME r8_b := G (b.bat <= 1 -> F b.loc = CH)
+
+-- R9: it is always possible to bring the cell back to rest
+CTLSPEC NAME r9 := AG EF (a.load = empty & b.load = empty & a.loc in {CH, PS, WB} & b.loc in {CH, PS, WB})
+
+-- R10:an AGV in the corridor eventually leaves it
+LTLSPEC NAME r10_a := G (a.loc in {C1, C2} -> F !(a.loc in {C1, C2}))
+LTLSPEC NAME r10_b := G (b.loc in {C1, C2} -> F !(b.loc in {C1, C2}))
+
+
+-- Premesse raggiungibili
+CTLSPEC NAME nv_r2  := EF (a.loc in {C1, C2} & b.loc in {C1, C2})
+CTLSPEC NAME nv_r3  := EF (env.ped & a.loc = WB & a.load = full)
+CTLSPEC NAME nv_r6  := EF env.reqP
+CTLSPEC NAME nv_r7  := EF (a.load = full)
+CTLSPEC NAME nv_r8  := EF (a.bat <= 1)
+CTLSPEC NAME nv_r10 := EF (a.loc in {C1, C2})
+
+-- Varianti che devono fallire
+LTLSPEC NAME nv_r6_strong := G (env.reqP -> X picked)
+LTLSPEC NAME nv_r7_strong := G (a.load = full -> X (a.load = empty))
+LTLSPEC NAME nv_r10_strong := G (a.loc in {C1, C2} -> X !(a.loc in {C1, C2}))

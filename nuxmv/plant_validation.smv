@@ -1,0 +1,172 @@
+-- =====================================================================
+-- plant_validation.smv - PLANT VALIDATION (Part 1.2)
+-- FMDHS Assignment 1 - AGV shuttle cell - Tommaso Belle (VR56554)
+-- Plant and environment driven by an unconstrained fleet manager
+-- (tgt_a, tgt_b are free). Properties for conventions C1-C7 and
+-- reachability of the states forbidden by R1, R2, R4, R5 (nv_r*).
+-- Check: ./check.sh plant_validation.smv  (expected: 20/20)
+-- =====================================================================
+
+-- Modules
+
+-- tgt: target location
+-- start: start location
+-- reqP: request for pick-up
+MODULE agv (tgt, start, reqP)
+VAR 
+    loc : {CH, PS, WB, C1, C2, EB, DS};
+    load : {empty, full};
+    bat : 0..5;
+    dir : {east, west};
+DEFINE
+    can_move := case
+        loc = CH & tgt = WB : TRUE;
+        loc = WB & tgt = CH : TRUE;
+        loc = WB & tgt = PS : TRUE;
+        loc = WB & tgt = C1 : bat > 0;
+        loc = PS & tgt = WB : TRUE;
+        loc = C1 & tgt = WB : dir = west; 
+        loc = C1 & tgt = C2 : dir = east;
+        loc = C2 & tgt = C1 : dir = west;
+        loc = C2 & tgt = EB : dir = east;
+        loc = EB & tgt = C2 : bat > 0;
+        loc = EB & tgt = DS : TRUE;
+        loc = DS & tgt = EB : TRUE;
+        TRUE : FALSE;
+    esac;
+ASSIGN
+    init(loc) := start;
+    init(load) := empty;
+    init(bat) := 5;
+    init(dir) := east;
+
+
+    next(loc) := case
+        can_move : tgt;
+        TRUE : loc;
+    esac;
+
+    next(load) := case
+         load = empty & loc = PS & reqP & next(loc) = PS: full;
+         load = full & loc = DS & next(loc) = DS: empty;
+         TRUE : load;
+    esac;
+
+    next(bat) := case
+        loc = WB & next(loc) = C1 & bat > 0: bat - 1;
+        loc = EB & next(loc) = C2 & bat > 0: bat - 1;
+        loc = CH & next(loc) = CH & bat < 5 : bat + 1;
+        TRUE : bat;
+    esac;
+
+    next(dir) := case
+        loc = WB & next(loc) = C1 : east;
+        loc = EB & next(loc) = C2 : west;
+        TRUE : dir;
+    esac;
+
+-- environment module
+-- picked: if any 
+MODULE environment(picked)
+VAR
+    reqP : boolean;
+    ped : boolean;
+ASSIGN
+    init(reqP) := FALSE;
+    init(ped) := FALSE;
+
+    next(reqP) := case
+        reqP & !next(picked) : TRUE;
+        TRUE : {TRUE, FALSE};
+    esac;
+
+-- Main module
+MODULE main
+VAR
+    env : environment(picked);
+    picked : boolean;
+    a : agv(tgt_a, CH, env.reqP);
+    b : agv(tgt_b, WB, env.reqP);
+    tgt_a : {CH, PS, WB, C1, C2, EB, DS};
+    tgt_b : {CH, PS, WB, C1, C2, EB, DS};
+ASSIGN
+    init(picked) := FALSE;
+
+    next(picked) := case
+        (a.load = empty & next(a.load) = full) | (b.load = empty & next(b.load) = full) : TRUE;
+        TRUE : FALSE;
+    esac;
+    
+
+-- Plant Validation----------------------------------------------------------------------------------------------
+
+-- C1 step
+-- AGV should move at least one step 
+LTLSPEC NAME c1_adjiacent := G(a.loc = WB -> X(a.loc in {WB, CH, PS, C1}))
+
+-- when a.loc is WB and b.loc is CH, in the next step a.loc is C1 and b.loc is WB
+CTLSPEC NAME c1_simultaneous := EF(a.loc = WB & b.loc = CH & EX(a.loc = C1 & b.loc = WB))
+
+
+-- C2 command
+-- when a.loc is CH and tgt_a is WB, in the next step a.loc is WB
+LTLSPEC NAME c2_obeyed := G((a.loc = CH & tgt_a = WB) -> X(a.loc = WB))
+
+-- when a.loc is CH and tgt_a is C1, in the next step a.loc is CH
+LTLSPEC NAME c2_ignored := G((a.loc = CH & tgt_a = C1) -> X(a.loc = CH))
+
+
+-- C3 No Turning in the corridor
+-- when a.loc is WB and in the next step a.loc is C1, then a.dir must be east
+LTLSPEC NAME c3_dir_set := G ((a.loc = WB & X(a.loc = C1) -> X(a.dir = east)))
+
+-- if a.loc = C2 & a.dir = east, then in the next step a.loc is C2 or EB
+LTLSPEC NAME c3_no_turn := G((a.loc = C2 & a.dir = east) -> X(a.loc in {C2, EB}))
+
+
+-- C4 Energy
+-- if a.loc = WB & a.bat = 0, then in the next step a.loc != C1
+LTLSPEC NAME c4_no_entry := G ((a.loc = WB & a.bat = 0) -> X (a.loc != C1))
+
+-- if a.bat = 3 & a.bat = 2 -> (a.loc = WB & a.loc = C1) or (a.loc = EB & a.loc = C2)
+LTLSPEC NAME c4_cost := G((a.bat = 3 & X(a.bat = 2) -> (a.loc = WB & X(a.loc = C1)) | (a.loc = EB & X(a.loc = C2))))
+
+
+-- C5 Loading
+-- if a.load = empty & in the next step a.load = full -> a.loc = PS & in the next step a.loc = PS & env.reqP
+LTLSPEC NAME c5_load := G((a.load = empty & X(a.load = full)) -> (a.loc = PS & X(a.loc = PS) & env.reqP))
+
+-- picked is true if any AGV picks up a load
+LTLSPEC NAME c5_picked := G( X(picked) <-> ((a.load = empty & X(a.load = full)) | (b.load = empty & X(b.load = full))))
+
+
+-- C6 Collision are not modelled phisically
+-- if two AGVs are in the same cell, they are in collision
+CTLSPEC NAME C6_same_cell := EF (a.loc = C1 & b.loc = C1)
+
+-- the plant dosn't model fisically the collision, so it dosn't prevent the swap
+CTLSPEC NAME c6_swap := EF(a.loc = C1 & b.loc = C2 & EX(a.loc = C2 & b.loc = C1)) 
+
+
+--C7 Initial State
+-- AGV a starts at CH and dir is east, AGV b starts at WB and dir is east
+LTLSPEC NAME c7_positions := a.loc = CH & b.loc = WB & a.dir = east & b.dir = east
+
+-- initial state values
+LTLSPEC NAME c7_values := a.load = empty & b.load = empty & a.bat = 5 & b.bat = 5 & !env.reqP & !env.ped & !picked
+
+
+-- FAIL property
+-- AGV a never reaches DS
+LTLSPEC NAME fail_never_ds := G (a.loc != DS) 
+
+-- 
+LTLSPEC NAME fail_stuck := G(a.loc = CH -> X(a.loc = CH))
+
+------------------------------------------------------------------------------------------------------------------
+
+-- Stati vietati possibili
+CTLSPEC NAME nv_r1 := EF (a.loc = C1 & b.loc = C1)
+CTLSPEC NAME nv_r2 := EF (a.loc in {C1, C2} & b.loc in {C1, C2})
+CTLSPEC NAME nv_r4 := EF (a.loc = EB & a.bat = 0)
+CTLSPEC NAME nv_r5 := EF (a.loc = CH & a.load = full)

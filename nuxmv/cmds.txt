@@ -1,0 +1,5 @@
+go
+check_ltlspec
+check_ctlspec
+show_property
+quit
