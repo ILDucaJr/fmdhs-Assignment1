@@ -53,10 +53,12 @@ Counterexample traces are referred to by the file in which they were saved (e.g.
 All the material of the work (original design, plant validation model, saved traces, the script used to run the checks,
 the gr1c experiments without assumptions and the synthesised strategies) is available at
 \url{https://github.com/ILDucaJr/fmdhs-Assignment1}.
-I suggest checking the mini script I asked ``Claudio'' to write (\p{check.sh}): it runs nuXmv on a model and prints a
-sorted table of all the properties, with the result, the expected one and the counterexample number. Every mismatch is
-flagged with \texttt{<-{}- CHECK}, so a broken repair stands out at once, and the final \texttt{28/28 as expected} is quite
-satisfying after a long debugging session. Usage: \p{./check.sh} or \p{./check.sh plant_validation.smv}.
+I suggest checking the mini script I asked ``Claudio'' to write (\p{check.sh}), born out of frustration: after every
+repair, nuXmv printed the results in no particular order and showed the formulas instead of their names, so finding
+which property had changed meant reading them one by one. The script runs nuXmv on a model and prints a sorted table of
+all the properties, with the result, the expected one and the counterexample number. Every mismatch is flagged with
+\texttt{<-{}- CHECK}, so a broken repair stands out at once, and the final \texttt{28/28 as expected} is quite satisfying
+after a long debugging session. Usage: \p{./check.sh} or \p{./check.sh plant_validation.smv}.
 % =====================================================================
 \section{Modelling the plant and the environment (Part 1.1)}
 
