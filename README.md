@@ -25,8 +25,6 @@ gr1c/
   corridor_noA2.spc     same specification without assumption A2
   strategy.json/.dot/.pdf   synthesised strategy
   strategy_noA2.json    strategy synthesised without A2
-report/
-  report.tex, report.pdf    report (delivered as PDF)
 ```
 
 ## How to run
